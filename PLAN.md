@@ -101,8 +101,33 @@ the PLA.
 
 Not yet rendered/visually verified - no local OpenSCAD install in this
 environment. Check it in the [online playground](https://ochafik.com/openscad2)
-before printing, especially the new tab bump and the zip-tie slot
-nearest it (flagged inline in the file as needing a possible nudge).
+before printing.
+
+## Footprint tightened (board rotated, charger stacked)
+
+The first pass at this layout (board + charger side by side, battery in
+its own row below) left real dead space: the charger (23mm deep) didn't
+fill the 43.6mm-deep row the taller board forced it into, and the
+battery (70mm wide) didn't fill the row's full width. Interior came out
+to roughly 87 x 81mm.
+
+Two changes shrank that significantly:
+- **The board is rotated 90 degrees** from how it's drawn in the official
+  dimensions image, so its short edge (32.78mm) sets the row depth
+  instead of its long edge (43.6mm). This also flipped which wall the
+  GPS tab bump and DC solar jack are on - see comments in the `.scad`
+  file.
+- **The charger is stacked on short posts directly above the battery**
+  instead of getting its own floor space next to the board. Both the
+  battery (7mm) and charger (9mm) are much thinner than the height the
+  board + radio module already demands, so this was free vertical
+  headroom.
+
+New interior is roughly 78 x 78mm - about 13% less area, and a much
+more square, practical shape than before. There's still a small (~31 x
+33mm) empty pocket next to the board, since the battery+post-clearance
+footprint is wider than the rotated board - an accepted minor remainder
+rather than something worth exhaustively re-deriving.
 
 ## Open items / next decisions
 
