@@ -7,6 +7,15 @@
 // slides down over the base and is screwed through into 4
 // heat-set-insert standoffs.
 //
+// MAIN BOX FITS THE BOARD'S BODY ONLY. The LightAPRS 2.0 isn't a
+// plain rectangle - a narrow tab (holding the GPS patch antenna)
+// sticks out past the main body's mounting holes. Rather than
+// sizing the whole case to swallow that tab, the case is sized
+// tightly to the body + charger + battery, and the tab gets its
+// own small rounded (capsule-shaped) protrusion grafted onto the
+// front wall - smoothed into the main wall via a hull(), not a
+// boxy appendage. See tab_bump_outer()/tab_bump_inner() below.
+//
 // PRINTING ON PLA (no PETG/ASA available):
 //   - Use a light color (white/light grey) filament - it reflects
 //     more solar heat than dark colors, relevant since this box
@@ -34,12 +43,12 @@
 //
 // Board body/hole dimensions below ARE measured, from the official
 // dimensions drawing: github.com/lightaprs/LightAPRS-2.0/blob/main/
-// images/lightaprs-2-0-dimensions.png. The board is NOT a plain
-// rectangle - a narrow tab (holding the GPS patch antenna) sticks out
-// 11.84mm beyond the main body's top edge, past where the top two
-// mounting holes are. The tab floats in open space in this design
-// (no standoff under it) so it isn't crushed and keeps sky view
-// through the PLA for GPS reception.
+// images/lightaprs-2-0-dimensions.png.
+//
+// IMPORTANT: preview this in OpenSCAD before printing (e.g. the
+// online playground at ochafik.com/openscad2) - the zip-tie slot
+// nearest the tab bump may need nudging if it visibly overlaps the
+// bump's rounded base once rendered; flagged inline below too.
 // ============================================================
 
 $fn = 64;
@@ -55,33 +64,30 @@ skirt_h     = 10;    // how far the lid skirt slides down over the base wall
 gap         = 3;     // spacing between internal components
 
 // ---- component footprints (VERIFY) ----
-// LightAPRS 2.0 - measured from the official dimensions drawing (see
-// note above). Main rectangular body, GPS tab excluded:
+// LightAPRS 2.0 main body - GPS tab excluded, handled separately below.
 board_body_w = 32.78;
 board_body_d = 43.60;
-// GPS antenna tab: sticks out past the body's top edge, centered on
-// the body's width. Width is an eyeballed estimate (not dimensioned
-// on the source drawing) - verify against the board itself.
-// board_tab_w isn't used in any cutout below - the tab already sits in
-// open interior space in this layout (nothing placed above row1_d's
-// bounds). Kept here as a reference measurement in case the layout
-// changes and something needs to route around the tab specifically.
+// GPS antenna tab: sticks out past the body's edge where the top two
+// mounting holes are, centered on the body's width. Width is an
+// eyeballed estimate (not dimensioned on the source drawing) - verify
+// against the board itself.
 board_tab_w  = 9;
 board_tab_d  = 55.44 - 43.60; // = 11.84mm, shoulder to tip
 // Mounting hole insets, measured from nearest body edge:
 board_hole_inset_x     = 1.29; // both sides, explicitly dimensioned
-board_hole_inset_y_bot = 2.00; // from bottom edge, explicitly dimensioned
-board_hole_inset_y_top = 2.00; // from shoulder (top of body) - ESTIMATE, verify
+board_hole_inset_y_bot = 2.00; // from the edge opposite the tab, explicitly dimensioned
+board_hole_inset_y_top = 2.00; // from the tab-side shoulder edge - ESTIMATE, verify
 board_top_clear = 14; // component height clearance (DRA818 module etc.) - still an estimate
 board_standoff_h = 4;
-// total footprint used for case layout (body + the open tab clearance)
-board_total_w = board_body_w;
-board_total_d = board_body_d + board_tab_d;
 
 charger_w = 51; charger_d = 23; charger_h = 9;     // Adafruit ID 390 - VERIFY
 charger_standoff_h = 2;
 
 batt_w = 70; batt_d = 34; batt_h = 7;              // PLACEHOLDER - swap in your real LiPo's dims
+
+// ---- GPS tab bump (rounded protrusion) ----
+tab_clear    = 1.5; // clearance around the tab inside its rounded pocket
+tab_bump_r   = board_tab_w/2 + tab_clear; // inner cavity radius
 
 // ---- panel cutouts (VERIFY) ----
 sma_hole_d    = 9.5; // SMA bulkhead panel hole
@@ -94,9 +100,9 @@ screw_clear_d    = 3.4; // M3 clearance
 screw_head_d     = 6.0;
 screw_head_depth = 1.8;
 
-// ---- derived interior size ----
-row1_w = board_total_w + gap + charger_w;
-row1_d = max(board_total_d, charger_d); // board_total_d already includes the GPS tab
+// ---- derived interior size (board BODY only - tab lives in the bump) ----
+row1_w = board_body_w + gap + charger_w;
+row1_d = max(board_body_d, charger_d);
 interior_w = max(row1_w, batt_w);
 interior_d = row1_d + gap + batt_d;
 
@@ -108,6 +114,18 @@ base_wall_h = stack_h + 3; // + wiring clearance
 outer_w = interior_w + 2*wall;
 outer_d = interior_d + 2*wall;
 
+// ---- component placement (global, so the tab bump can reference it) ----
+board_x0 = wall + gap; board_y0 = wall + gap;
+charger_x0 = board_x0 + board_body_w + gap; charger_y0 = wall + gap;
+batt_x0 = wall + (interior_w - batt_w)/2;
+batt_y0 = wall + row1_d + gap;
+
+// Board is oriented so its tab-side shoulder faces the case's near
+// (y=0) wall - the tab pokes out through that wall into the bump below.
+tab_center_x  = board_x0 + board_body_w/2;
+tab_attach_y  = board_y0 + 3;                         // embedded a few mm into the interior so the bump blends into the main wall
+tab_tip_y     = board_y0 - (board_tab_d + tab_clear); // outward tip, beyond the front wall
+
 module rounded_rect(w, d, h, r) {
     hull() {
         for (x = [r, w - r])
@@ -117,24 +135,50 @@ module rounded_rect(w, d, h, r) {
     }
 }
 
+// Smooth capsule-shaped protrusion for the GPS tab - a hull of two
+// cylinders, not a boxy rectangular appendage. Outer adds the wall
+// shell; inner is the hollow the tab actually sits in, inset by
+// `wall` from the true tip so a rounded cap of plastic closes it off.
+module tab_bump_outer() {
+    hull() {
+        translate([tab_center_x, tab_attach_y, 0]) cylinder(r = tab_bump_r + wall, h = floor_t + base_wall_h);
+        translate([tab_center_x, tab_tip_y, 0])    cylinder(r = tab_bump_r + wall, h = floor_t + base_wall_h);
+    }
+}
+
+module tab_bump_inner() {
+    hull() {
+        translate([tab_center_x, tab_attach_y, floor_t])        cylinder(r = tab_bump_r, h = base_wall_h + 1);
+        translate([tab_center_x, tab_tip_y + wall, floor_t])    cylinder(r = tab_bump_r, h = base_wall_h + 1);
+    }
+}
+
 module base() {
     difference() {
-        rounded_rect(outer_w, outer_d, floor_t + base_wall_h, corner_r);
-        translate([wall, wall, floor_t])
-            rounded_rect(outer_w - 2*wall, outer_d - 2*wall, base_wall_h + 1, max(corner_r - wall, 0.1));
+        union() {
+            rounded_rect(outer_w, outer_d, floor_t + base_wall_h, corner_r);
+            tab_bump_outer();
+        }
+        union() {
+            translate([wall, wall, floor_t])
+                rounded_rect(outer_w - 2*wall, outer_d - 2*wall, base_wall_h + 1, max(corner_r - wall, 0.1));
+            tab_bump_inner();
+        }
 
-        // SMA bulkhead cutout - short side wall, centered, near top
+        // SMA bulkhead cutout - right side wall, centered, near top
         translate([outer_w, outer_d/2, floor_t + base_wall_h*0.6])
             rotate([0, 90, 0])
                 cylinder(d = sma_hole_d, h = wall*3, center = true);
 
-        // DC solar jack cutout - opposite short side wall
+        // DC solar jack cutout - left side wall
         translate([0, outer_d/2, floor_t + base_wall_h*0.6])
             rotate([0, 90, 0])
                 cylinder(d = dcjack_hole_d, h = wall*3, center = true);
 
-        // zip-tie slots through the floor, two pairs near the ends
-        for (yc = [outer_d*0.22, outer_d*0.78])
+        // zip-tie slots through the floor, two pairs near the ends.
+        // NOTE: check in preview that the first slot doesn't clip the
+        // tab bump's rounded base - nudge the 0.35 fraction if it does.
+        for (yc = [outer_d*0.35, outer_d*0.85])
             translate([outer_w/2, yc, -0.5])
                 cube([outer_w*0.5, 6, floor_t + 1], center = true);
     }
@@ -148,26 +192,22 @@ module base() {
                     cylinder(d = insert_pilot_d, h = base_wall_h);
                 }
 
-    // board standoffs (row 1, left side of footprint) - positioned at the
-    // board's actual mounting hole locations, not the body's corners. The
-    // GPS tab (above board_y0 + board_body_d) deliberately gets no
-    // standoff - it floats clear so it isn't crushed and keeps sky view.
-    board_x0 = wall + gap; board_y0 = wall + gap;
+    // board standoffs - positioned at the board's actual mounting hole
+    // locations. Tab-side (top_inset) holes are near board_y0, since
+    // the tab faces the front wall; the far holes (bot_inset) are near
+    // board_y0 + board_body_d.
     for (x = [board_x0 + board_hole_inset_x, board_x0 + board_body_w - board_hole_inset_x])
-        for (y = [board_y0 + board_hole_inset_y_bot, board_y0 + board_body_d - board_hole_inset_y_top])
+        for (y = [board_y0 + board_hole_inset_y_top, board_y0 + board_body_d - board_hole_inset_y_bot])
             translate([x, y, floor_t])
                 cylinder(d = 5, h = board_standoff_h);
 
     // charger standoffs (row 1, right of board)
-    charger_x0 = board_x0 + board_total_w + gap; charger_y0 = wall + gap;
     for (x = [charger_x0 + 3, charger_x0 + charger_w - 3])
         for (y = [charger_y0 + 3, charger_y0 + charger_d - 3])
             translate([x, y, floor_t])
                 cylinder(d = 5, h = charger_standoff_h);
 
     // battery bay: shallow lip around row 2 so the pack doesn't slide around
-    batt_x0 = wall + (interior_w - batt_w)/2;
-    batt_y0 = wall + row1_d + gap;
     translate([batt_x0 - 1, batt_y0 - 1, floor_t])
         difference() {
             cube([batt_w + 2, batt_d + 2, 3]);
@@ -193,7 +233,13 @@ module lid() {
     }
 }
 
-// Laid out side by side, both right-side-up, ready to export/print.
-base();
-translate([outer_w + 20, 0, 0])
+// The tab bump extends into negative Y beyond the main case footprint,
+// so shift the whole base over to keep every coordinate non-negative
+// (purely cosmetic for slicer/viewer convenience - doesn't change fit).
+tab_bump_min_y = (tab_tip_y - (tab_bump_r + wall));
+y_shift = tab_bump_min_y < 0 ? -tab_bump_min_y + 1 : 0;
+
+translate([0, y_shift, 0])
+    base();
+translate([outer_w + 20, y_shift, 0])
     lid();

@@ -92,9 +92,17 @@ the shoulder mirrors the bottom but isn't explicitly labeled, so treat it
 as a good estimate, not a measurement.
 
 `bike_aprs_enclosure.scad` now places the 4 board standoffs at these real
-hole positions (not generic corner insets), and sizes the case so the GPS
-tab floats in open space above the board with no standoff under it -
-so it isn't crushed and keeps sky view through the PLA.
+hole positions (not generic corner insets). The main case is sized
+tightly to the board's body (not the tab) + charger + battery; the GPS
+tab gets its own small rounded, capsule-shaped protrusion grafted onto
+the front wall (a hull of two cylinders, smoothed into the main wall -
+not a boxy appendage), so it isn't crushed and keeps sky view through
+the PLA.
+
+Not yet rendered/visually verified - no local OpenSCAD install in this
+environment. Check it in the [online playground](https://ochafik.com/openscad2)
+before printing, especially the new tab bump and the zip-tie slot
+nearest it (flagged inline in the file as needing a possible nudge).
 
 ## Open items / next decisions
 
