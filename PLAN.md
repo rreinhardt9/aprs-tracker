@@ -79,15 +79,34 @@ under his callsign is covered. Firmware config (callsign, SSID, comment,
 digipeater path, beacon interval) still needs to be set - deferred until
 we're ready to flash the board.
 
+## Board mechanical details (confirmed)
+
+The board is not a plain rectangle: per the official dimensions drawing
+([lightaprs-2-0-dimensions.png](https://github.com/lightaprs/LightAPRS-2.0/blob/main/images/lightaprs-2-0-dimensions.png)),
+the main body is 32.78 x 43.6mm, with a narrow tab (holding the GPS patch
+antenna) sticking out 11.84mm past the body's top edge, beyond where the
+top two mounting holes sit. All 4 mounting holes are measured: 1.29mm
+inset from the side edges, 2.0mm inset from the bottom edge (both
+explicitly dimensioned on the drawing); the top holes' 2.0mm inset from
+the shoulder mirrors the bottom but isn't explicitly labeled, so treat it
+as a good estimate, not a measurement.
+
+`bike_aprs_enclosure.scad` now places the 4 board standoffs at these real
+hole positions (not generic corner insets), and sizes the case so the GPS
+tab floats in open space above the board with no standoff under it -
+so it isn't crushed and keeps sky view through the PLA.
+
 ## Open items / next decisions
 
-1. **Enclosure dimensions are placeholders.** `bike_aprs_enclosure.scad`
+1. **Remaining enclosure placeholders.** `bike_aprs_enclosure.scad`
    flags these inline - update before printing:
    - Battery physical dimensions (depends on the exact LiPo purchased)
    - Adafruit ID 390 charger board's real footprint
    - SMA bulkhead and DC jack panel-hole diameters (depend on exact
      connector parts bought)
    - M3 heat-set insert pilot hole diameter (depends on insert brand)
+   - GPS tab width (eyeballed from the dimensions image, not labeled on
+     it) and the top mounting holes' exact vertical inset (see above)
 2. **Confirm SMA connector situation** on the LightAPRS 2.0 board before
    ordering (pre-populated vs. needs soldering).
 3. **Pick the actual solar panel and LiPo battery** (specific products/links

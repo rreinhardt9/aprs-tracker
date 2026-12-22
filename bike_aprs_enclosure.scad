@@ -22,9 +22,24 @@
 // estimates, not measured parts. Check against datasheets/calipers:
 //   - batt_w / batt_d / batt_h  (depends on which LiPo you buy)
 //   - board_top_clear           (GPS patch + DRA818 module height)
+//   - board_tab_w               (GPS antenna tab width - eyeballed from
+//                                 the dimensions image, not labeled on it)
+//   - board_hole_inset_y_top    (top mounting holes aren't explicitly
+//                                 dimensioned on the source image - this
+//                                 mirrors the bottom holes' 2.0mm inset
+//                                 as a reasonable guess, not a measurement)
 //   - charger_w/d/h             (Adafruit ID 390 actual footprint)
 //   - sma_hole_d / dcjack_hole_d (your actual connector parts)
 //   - insert_pilot_d             (your specific brass insert brand)
+//
+// Board body/hole dimensions below ARE measured, from the official
+// dimensions drawing: github.com/lightaprs/LightAPRS-2.0/blob/main/
+// images/lightaprs-2-0-dimensions.png. The board is NOT a plain
+// rectangle - a narrow tab (holding the GPS patch antenna) sticks out
+// 11.84mm beyond the main body's top edge, past where the top two
+// mounting holes are. The tab floats in open space in this design
+// (no standoff under it) so it isn't crushed and keeps sky view
+// through the PLA for GPS reception.
 // ============================================================
 
 $fn = 64;
@@ -40,8 +55,28 @@ skirt_h     = 10;    // how far the lid skirt slides down over the base wall
 gap         = 3;     // spacing between internal components
 
 // ---- component footprints (VERIFY) ----
-board_w = 55; board_d = 33; board_top_clear = 14; // LightAPRS 2.0 + antenna/radio module height
+// LightAPRS 2.0 - measured from the official dimensions drawing (see
+// note above). Main rectangular body, GPS tab excluded:
+board_body_w = 32.78;
+board_body_d = 43.60;
+// GPS antenna tab: sticks out past the body's top edge, centered on
+// the body's width. Width is an eyeballed estimate (not dimensioned
+// on the source drawing) - verify against the board itself.
+// board_tab_w isn't used in any cutout below - the tab already sits in
+// open interior space in this layout (nothing placed above row1_d's
+// bounds). Kept here as a reference measurement in case the layout
+// changes and something needs to route around the tab specifically.
+board_tab_w  = 9;
+board_tab_d  = 55.44 - 43.60; // = 11.84mm, shoulder to tip
+// Mounting hole insets, measured from nearest body edge:
+board_hole_inset_x     = 1.29; // both sides, explicitly dimensioned
+board_hole_inset_y_bot = 2.00; // from bottom edge, explicitly dimensioned
+board_hole_inset_y_top = 2.00; // from shoulder (top of body) - ESTIMATE, verify
+board_top_clear = 14; // component height clearance (DRA818 module etc.) - still an estimate
 board_standoff_h = 4;
+// total footprint used for case layout (body + the open tab clearance)
+board_total_w = board_body_w;
+board_total_d = board_body_d + board_tab_d;
 
 charger_w = 51; charger_d = 23; charger_h = 9;     // Adafruit ID 390 - VERIFY
 charger_standoff_h = 2;
@@ -60,8 +95,8 @@ screw_head_d     = 6.0;
 screw_head_depth = 1.8;
 
 // ---- derived interior size ----
-row1_w = board_w + gap + charger_w;
-row1_d = max(board_d, charger_d);
+row1_w = board_total_w + gap + charger_w;
+row1_d = max(board_total_d, charger_d); // board_total_d already includes the GPS tab
 interior_w = max(row1_w, batt_w);
 interior_d = row1_d + gap + batt_d;
 
@@ -113,15 +148,18 @@ module base() {
                     cylinder(d = insert_pilot_d, h = base_wall_h);
                 }
 
-    // board standoffs (row 1, left side of footprint)
+    // board standoffs (row 1, left side of footprint) - positioned at the
+    // board's actual mounting hole locations, not the body's corners. The
+    // GPS tab (above board_y0 + board_body_d) deliberately gets no
+    // standoff - it floats clear so it isn't crushed and keeps sky view.
     board_x0 = wall + gap; board_y0 = wall + gap;
-    for (x = [board_x0 + 3, board_x0 + board_w - 3])
-        for (y = [board_y0 + 3, board_y0 + board_d - 3])
+    for (x = [board_x0 + board_hole_inset_x, board_x0 + board_body_w - board_hole_inset_x])
+        for (y = [board_y0 + board_hole_inset_y_bot, board_y0 + board_body_d - board_hole_inset_y_top])
             translate([x, y, floor_t])
                 cylinder(d = 5, h = board_standoff_h);
 
     // charger standoffs (row 1, right of board)
-    charger_x0 = board_x0 + board_w + gap; charger_y0 = wall + gap;
+    charger_x0 = board_x0 + board_total_w + gap; charger_y0 = wall + gap;
     for (x = [charger_x0 + 3, charger_x0 + charger_w - 3])
         for (y = [charger_y0 + 3, charger_y0 + charger_d - 3])
             translate([x, y, floor_t])
