@@ -1,11 +1,18 @@
 // Bike APRS Tracker Enclosure - parametric OpenSCAD model
 // ============================================================
-// Houses: LightAPRS 2.0 board, Adafruit USB/DC/Solar LiPo
-// charger (ID 390), and a 1S LiPo battery. SMA antenna bulkhead
-// and 2.1mm DC solar jack are cut into the BASE's side walls so
-// disconnecting the lid never disturbs wiring. Lid is a cap that
-// slides down over the base and is screwed through into 4
-// heat-set-insert standoffs.
+// Houses: LightAPRS 2.0 board, a plain USB-C 1S LiPo charger module
+// (TP4056-style - charging only, no solar), a 1S LiPo battery, and a
+// standalone push-button battery-level indicator (4 LEDs). SMA antenna
+// bulkhead and the charger's USB-C port are cut into the BASE's side
+// walls so disconnecting the lid never disturbs wiring. Lid is a cap
+// that slides down over the base and is screwed through into 4
+// heat-set-insert standoffs; it also carries the indicator's button +
+// LED holes, since that's what you'd press/read while riding.
+//
+// Power design: charge overnight via USB-C (board + charger are both
+// off the bike, or at least not ridden, while charging), run all day
+// on the LiPo alone. No solar, no simultaneous charge+discharge
+// requirement - see PLAN.md for the reasoning that got us here.
 //
 // LAYOUT (chosen to minimize footprint - see PLAN.md for the
 // before/after reasoning):
@@ -21,7 +28,7 @@
 //     body - see the board dimension notes below) now points out
 //     through the LEFT wall as a smooth rounded (capsule-shaped)
 //     protrusion, since rotating the board changed which edge it's
-//     on. The DC solar jack moved to the BACK wall to make room.
+//     on. The charger's USB-C port lives on the BACK wall to make room.
 //
 // This still isn't a perfectly dense packing - the board (43.6mm
 // wide) doesn't fill the full width the battery+posts need (~78mm),
@@ -34,10 +41,6 @@
 //   - Use a light color (white/light grey) filament - it reflects
 //     more solar heat than dark colors, relevant since this box
 //     can sit in the sun on the bike.
-//   - Note the SOLAR PANEL is detachable and is the only part that
-//     needs direct sun - mount this box itself somewhere shadier
-//     (under the rack, in a bag's shade) if you can, to reduce
-//     heat-soak risk on the PLA.
 //   - Print at >=3 perimeters / 30-40% infill for rigidity; PLA is
 //     more brittle than PETG, so avoid thin unsupported features.
 //
@@ -51,12 +54,17 @@
 //                                 dimensioned on the source image - this
 //                                 mirrors the bottom holes' 2.0mm inset
 //                                 as a reasonable guess, not a measurement)
-//   - charger_w/d/h             (Adafruit ID 390 actual footprint)
-//   - sma_hole_d / dcjack_hole_d (your actual connector parts)
-//   - insert_pilot_d             (your specific brass insert brand)
+//   - charger_w/d/h             (whatever USB-C TP4056-style module you buy)
+//   - sma_hole_d                (your actual SMA bulkhead connector)
+//   - usbc_cutout_w/h           (your charger module's USB-C port position/size)
+//   - insert_pilot_d            (your specific brass insert brand)
 //   - charger_post_margin's 2mm post inset (only ~1mm clear of the
 //     battery bay lip at default values - check in preview, widen
 //     charger_post_margin if it looks tight)
+//   - indicator_* dims          (generic "1S LiPo battery level indicator"
+//     module - no canonical part like the board/charger, dimensions and
+//     LED/button spacing vary a lot between listings - these are rough
+//     placeholders, not measurements. Pick a real listing first.)
 //
 // Board body/hole dimensions below ARE measured, from the official
 // dimensions drawing: github.com/lightaprs/LightAPRS-2.0/blob/main/
@@ -98,8 +106,11 @@ board_hole_inset_y_top = 2.00; // from the tab-side shoulder edge - ESTIMATE, ve
 board_top_clear = 14; // component height clearance (DRA818 module etc.) - still an estimate
 board_standoff_h = 4;
 
-// ---- Adafruit ID 390 charger - stacked above the battery, not beside the board ----
-charger_w = 51; charger_d = 23; charger_h = 9;     // VERIFY against datasheet
+// ---- USB-C 1S LiPo charger module (generic TP4056-style, charge-only -
+// no solar/LOAD passthrough needed) - stacked above the battery, not
+// beside the board. Smaller than the solar-capable module we started
+// with, since there's no solar input circuitry to fit. ----
+charger_w = 26; charger_d = 17; charger_h = 5;     // VERIFY against whatever module you buy
 charger_post_margin = 4; // clearance ring around the battery footprint, both for
                           // the charger's support posts and so posts miss the pouch
 
@@ -113,8 +124,19 @@ tab_clear  = 1.5; // clearance around the tab inside its rounded pocket
 tab_bump_r = board_tab_w/2 + tab_clear; // inner cavity radius
 
 // ---- panel cutouts (VERIFY) ----
-sma_hole_d    = 9.5; // SMA bulkhead panel hole - right wall
-dcjack_hole_d = 8.0; // 2.1mm DC barrel jack panel hole - back wall
+sma_hole_d  = 9.5;  // SMA bulkhead panel hole - right wall
+usbc_cutout_w = 10; // charger module's USB-C port opening - back wall
+usbc_cutout_h = 4;
+
+// ---- battery level indicator (generic push-button + 4 LED module) ----
+// Mounted on the LID's underside (hot glue/double-sided tape - no
+// printed standoffs modeled, since the exact module footprint isn't
+// picked yet), wired in parallel directly across the battery leads.
+// No connection to the LightAPRS board at all.
+indicator_button_d   = 6;   // button hole diameter
+indicator_led_d      = 3;   // each LED hole diameter
+indicator_led_count  = 4;
+indicator_led_spacing = 6;  // center-to-center between LED holes
 
 // ---- fasteners ----
 insert_pilot_d   = 4.0; // M3 heat-set insert pilot hole - VERIFY against your insert brand
@@ -200,11 +222,12 @@ module base() {
             rotate([0, 90, 0])
                 cylinder(d = sma_hole_d, h = wall*3, center = true);
 
-        // DC solar jack cutout - back wall (moved here since the tab
-        // bump now occupies the left wall)
+        // USB-C charger port cutout - back wall (moved here since the
+        // tab bump now occupies the left wall). Rectangular, not round -
+        // sized/positioned for whatever charger module you buy.
         translate([outer_w/2, outer_d, floor_t + base_wall_h*0.6])
             rotate([90, 0, 0])
-                cylinder(d = dcjack_hole_d, h = wall*3, center = true);
+                cube([usbc_cutout_w, usbc_cutout_h, wall*3], center = true);
 
         // zip-tie slots through the floor, two pairs near the ends
         for (yc = [outer_d*0.3, outer_d*0.8])
@@ -260,6 +283,19 @@ module lid() {
                     translate([0, 0, lid_top_t - screw_head_depth])
                         cylinder(d1 = screw_clear_d, d2 = screw_head_d, h = screw_head_depth + 0.5);
                 }
+
+        // battery level indicator - button + LED holes, centered on the
+        // lid so it's easy to find and press while riding. Module itself
+        // mounts to the lid's underside with glue/tape, aligned to these.
+        ind_center_x = (outer_w + 2*lid_wall)/2;
+        ind_center_y = (outer_d + 2*lid_wall)/2;
+        ind_group_w  = indicator_button_d + 6 + (indicator_led_count - 1)*indicator_led_spacing;
+
+        translate([ind_center_x - ind_group_w/2, ind_center_y, -0.5])
+            cylinder(d = indicator_button_d, h = lid_top_t + 1);
+        for (i = [0 : indicator_led_count - 1])
+            translate([ind_center_x - ind_group_w/2 + indicator_button_d + 6 + i*indicator_led_spacing, ind_center_y, -0.5])
+                cylinder(d = indicator_led_d, h = lid_top_t + 1);
     }
 }
 

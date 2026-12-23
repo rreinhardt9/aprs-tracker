@@ -2,9 +2,10 @@
 
 ## Goal
 A self-contained APRS tracker mounted on the bike, used for both short commutes
-and longer tours. Runs primarily on a LiPo battery; a detachable solar panel
-can be plugged in on longer tours to supplement/recharge the battery in the
-field.
+and longer tours. Runs on a LiPo battery all day (target: 12-14hr riding days),
+charged overnight via USB-C from Ross's existing power bank/cables while
+resting. A push-button battery-level indicator gives an at-a-glance charge
+check without needing to open the case.
 
 ## Status
 Planning complete for board, power system, and enclosure concept. Not yet
@@ -26,51 +27,67 @@ ordered. One enclosure dimension pass still needed once real parts arrive
   more fragile quarter-wave wire whip). Confirm whether the board's SMA pad
   needs a connector soldered on, or arrives populated, before ordering.
 
-## Power system - LiPo primary, solar supplement
+## Power system - LiPo + overnight USB-C charging (solar dropped)
 
-Design: the tracker runs on a 1S LiPo day-to-day. A detachable solar panel
-plugs into an external jack only when wanted (long tours); no firmware or
-wiring changes needed to switch between the two - plugging in the panel
-cable *is* the switch.
+Originally planned as LiPo-primary with a detachable solar panel for long
+tours. Reconsidered once the numbers were run: LightAPRS spec figures
+(sleep ~5mA, TX bursts ~460mA at low duty cycle) suggest a 2000mAh 1S LiPo
+should deliver roughly 20-40hr of runtime even accounting for continuous
+GPS draw - not bench-verified, but comfortable margin over the 12-14hr/day
+target. That makes in-field solar unnecessary for Ross's actual pattern
+(ride all day, rest overnight with power bank access), so the design
+dropped solar entirely in favor of a much simpler charge-overnight setup.
 
-- **Charger:** Adafruit "USB / DC / Solar Lithium Ion/Polymer charger - v2"
-  (PID 390), $17.50. Has a BATT port (LiPo via JST), a DC/solar input
-  (2.1mm barrel jack), and a LOAD output that powers the tracker continuously
-  off whichever source is available, charging the battery with any surplus.
-- **Battery:** 1S LiPo, ~2000mAh, JST-PH connector. Sits comfortably within
-  the board's 2.7-6V input range when wired straight to VBat via the
-  charger's LOAD output - no boost converter needed.
-- **Solar panel:** small 5-6V panel (~1-2W), lead terminated in a 2.1mm
-  barrel plug so it can plug directly into the exterior jack. Not yet
-  selected - pick one with a factory-terminated barrel plug, or buy a
-  bare-wire panel + a DC plug pigtail.
-- **Wiring:** charger board + LiPo live permanently inside the enclosure.
-  A panel-mount 2.1mm DC jack is mounted in the enclosure wall, wired to the
-  charger's solar/DC input, so the panel plugs in without opening the case.
+- **Board's own USB port doesn't help here:** confirmed via the official
+  GitHub docs that the LightAPRS 2.0 has a micro-USB (B type) port with no
+  onboard LiPo charge circuit - its USB/VBat input is just a buck-boost
+  regulator for powering the board itself, not a battery charger. So a
+  separate charger module is still required for overnight charging.
+- **Charger:** a plain USB-C 1S LiPo charger module (generic TP4056-style,
+  charge-only - no solar/LOAD-passthrough features needed, since charging
+  happens while the tracker isn't being ridden). Much smaller than the
+  solar-capable module originally planned (~26x17mm vs ~51x23mm). Specific
+  product not yet chosen.
+- **Battery:** 1S LiPo, ~2000mAh. Sits comfortably within the board's
+  2.7-6V VBat input range, wired directly - no boost converter needed.
+  **Must be a protected cell** (built-in over-discharge/short-circuit
+  protection) since there's no charger-module safety net once charging is
+  decoupled from continuous operation the way the solar LOAD-output design
+  provided.
+- **Battery-level indicator:** a separate, standalone push-button module
+  (generic "1S LiPo battery capacity indicator, 4 LED") wired directly in
+  parallel across the battery's terminals - no connection to the LightAPRS
+  board or firmware. Press the button, it briefly shows charge level on 4
+  LEDs, then returns to near-zero idle draw. Mounted on the lid's underside
+  (glue/tape) so the button + LEDs are accessible from the top without
+  opening the case.
+- **Considered and rejected:** exposing a single USB-C port that also taps
+  the board's native USB data lines (via a passive USB-C breakout with CC
+  resistors) for in-field reprogramming access. More capable, but adds a
+  splice into the board's USB pads - went with the simpler charge-only port
+  instead. Worth revisiting later if field firmware access becomes useful.
 
 ## Enclosure - 3D printed (library printer, PLA only)
 
 OpenSCAD source: [`bike_aprs_enclosure.scad`](./bike_aprs_enclosure.scad)
 (parametric - open in OpenSCAD, adjust constants, export STL).
 
-- **Shape:** two-piece clamshell. Base holds the board, charger, and battery
-  on internal standoffs/bays; lid is a cap that slides down over the base
-  and screws into 4 heat-set-insert bosses.
-- **Cutouts live in the base's side walls** (SMA antenna bulkhead, 2.1mm
-  solar jack) - not the lid - so taking the lid off to service the battery
-  never disturbs the antenna or solar wiring.
+- **Shape:** two-piece clamshell. Base holds the board, battery, and the
+  charger (stacked on posts above the battery) on internal standoffs/bays;
+  lid is a cap that slides down over the base and screws into 4
+  heat-set-insert bosses. The lid also carries the battery-level
+  indicator's button + LED holes.
+- **Cutouts live in the base's side walls** (SMA antenna bulkhead, the
+  charger's USB-C port) - not the lid - so taking the lid off to service
+  the battery never disturbs the antenna or charging wiring.
 - **Weatherproofing:** no precision gasket channel (unreliable at FDM print
   tolerances) - instead wrap a strip of closed-cell foam weatherstrip tape
   around the base's upper wall before sliding the lid on; the 4 corner
   screws compress it. Good for rain/road spray, not submersion.
 - **Mounting to bike:** zip-tie slots molded into the floor, for strapping
-  to a rear rack. Antenna cutout faces up (vertical antenna orientation);
-  solar jack faces out to a side wall for easy field plug-in.
-- **PLA-specific notes:** light/white filament to reduce solar heat gain;
-  3+ perimeters and 30-40% infill since PLA is more brittle than PETG; mount
-  the box itself somewhere a bit shadier on the bike if possible - only the
-  detachable solar panel actually needs direct sun, so the sealed
-  electronics box doesn't have to bake all day.
+  to a rear rack. Antenna cutout faces up (vertical antenna orientation).
+- **PLA-specific notes:** light/white filament to reduce heat buildup in the
+  sun; 3+ perimeters and 30-40% infill since PLA is more brittle than PETG.
 
 ## Licensing / operation
 
@@ -129,20 +146,25 @@ more square, practical shape than before. There's still a small (~31 x
 footprint is wider than the rotated board - an accepted minor remainder
 rather than something worth exhaustively re-deriving.
 
+(Note: dropping solar afterward didn't change this math - the charger
+got smaller, not removed, since it's still stacked above the battery.)
+
 ## Open items / next decisions
 
 1. **Remaining enclosure placeholders.** `bike_aprs_enclosure.scad`
    flags these inline - update before printing:
    - Battery physical dimensions (depends on the exact LiPo purchased)
-   - Adafruit ID 390 charger board's real footprint
-   - SMA bulkhead and DC jack panel-hole diameters (depend on exact
-     connector parts bought)
+   - USB-C charger module's real footprint and USB-C port position
+   - SMA bulkhead panel-hole diameter (depends on the connector bought)
    - M3 heat-set insert pilot hole diameter (depends on insert brand)
    - GPS tab width (eyeballed from the dimensions image, not labeled on
      it) and the top mounting holes' exact vertical inset (see above)
+   - Battery-level indicator module's dimensions/LED-button spacing (no
+     canonical part picked yet - generic category, varies by listing)
 2. **Confirm SMA connector situation** on the LightAPRS 2.0 board before
    ordering (pre-populated vs. needs soldering).
-3. **Pick the actual solar panel and LiPo battery** (specific products/links
-   not yet chosen - just the part types and connector requirements above).
+3. **Pick the actual parts** - USB-C charger module, LiPo battery
+   (**must be a protected cell**), and battery-level indicator module
+   (specific products/links not yet chosen).
 4. **Firmware configuration** (callsign/SSID/beacon settings/digipeater
    path) - explicitly deferred until later in the build.
